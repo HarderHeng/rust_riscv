@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build QEMU kernel (debug)",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["build", "-p", "qemu-virt-rv32"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$rustc"],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Start QEMU GDB server",
+      "type": "shell",
+      "command": "bash",
+      "args": ["${workspaceFolder}/scripts/qemu-debug.sh", "${workspaceFolder}/target/riscv32imac-unknown-none-elf/debug/qemu-virt-rv32"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "dependsOn": "Build QEMU kernel (debug)",
+      "dependsOrder": "sequence",
+      "problemMatcher": {
+        "owner": "qemu-gdb",
+        "pattern": { "regexp": ".*", "message": 0 },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^Starting QEMU with GDB server",
+          "endsPattern": "^QEMU GDB server listening on :1234$"
+        }
+      }
+    }
+  ]
+}

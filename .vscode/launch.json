@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "QEMU: RISC-V kernel (CodeLLDB)",
+      "type": "lldb",
+      "request": "custom",
+      "sourceLanguages": ["rust"],
+      "targetCreateCommands": [
+        "target create \"${workspaceFolder}/target/riscv32imac-unknown-none-elf/debug/qemu-virt-rv32\""
+      ],
+      "processCreateCommands": [
+        "gdb-remote 127.0.0.1:1234",
+        "target modules load --file qemu-virt-rv32 --slide 0"
+      ],
+      "preLaunchTask": "Start QEMU GDB server"
+    }
+  ]
+}
