@@ -33,14 +33,18 @@ riscv-common             启动代码（_start、BSS 清零）+ CSR 工具（rv3
 ## 常用命令
 
 ```bash
-cargo build --release                     # 构建（默认构建全部）
+cargo build --release                     # 以 workspace 默认目标 riscv32imac 构建全部成员（BL808 板在此目标下产物无效，见下）
 cargo build -p qemu-virt-rv32             # 只构建 QEMU 板
 cargo run -p qemu-virt-rv32 --release     # 在 QEMU 中运行
 cargo run -p qemu-virt-rv32 -- gdb        # 启动 QEMU 挂起，等 GDB 端口 1234
+cargo bl808-c906 --release                # BL808 C906（riscv64imac）
+cargo bl808-e907 --release                # BL808 E907（riscv32imafc，-Zbuild-std，首次需联网）
+cargo bl808-e902 --release                # BL808 E902（riscv32emc，-Zbuild-std，首次需联网）
+python3 scripts/check_bl808_images.py     # 检查 BL808 产物：架构 / 陷阱入口对齐 / 向量表 / 串口中断处理函数（CI 会跑）
 cargo fmt --check                         # 格式检查（改动后必须通过）
 ```
 
-BL808 板当前为占位，构建可能因 `todo!()` 失败；QEMU 板是最新可用实现。
+BL808 板仍是部分实现（缺镜像头 / boot 流程 / cache 等，见各板 README），可构建但不能直接上板运行。每块 BL808 板有自己的目标架构，必须用上面的 `cargo bl808-*` 别名，或进入 `crates/boards/bl808-*` 目录构建；在根目录直接 `cargo build -p bl808-*` 或 `cargo build` 会按默认 riscv32imac 编译，产出**无效 ELF**（C906 甚至没有 `_start`）。QEMU 板是最新可用实现。
 
 ## 文档索引（按阅读顺序）
 

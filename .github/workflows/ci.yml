@@ -97,3 +97,29 @@ jobs:
 
       - name: Run QEMU smoke test
         run: python3 scripts/qemu_smoke_test.py target/riscv32imac-unknown-none-elf/release/qemu-virt-rv32
+
+  bl808:
+    name: bl808
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Each board builds for its own target with `-Zbuild-std=core` through the
+      # aliases in .cargo/config.toml, so no rustup targets are needed here.
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-09-17
+          components: rust-src, llvm-tools-preview
+
+      - name: Build BL808 C906 (riscv64imac)
+        run: cargo bl808-c906 --release
+
+      - name: Build BL808 E907 (riscv32imafc)
+        run: cargo bl808-e907 --release
+
+      - name: Build BL808 E902 (riscv32emc)
+        run: cargo bl808-e902 --release
+
+      - name: Check BL808 images
+        run: python3 scripts/check_bl808_images.py

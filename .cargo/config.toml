@@ -4,9 +4,15 @@
 [alias]
 qemu = "build --package qemu-virt-rv32"
 qemu-run = "run --package qemu-virt-rv32"
-bl808-e902 = "build --package bl808-e902"
-bl808-e907 = "build --package bl808-e907"
-bl808-c906 = "build --package bl808-c906"
+# BL808 boards each need their own target, but `[build] target` below is the
+# QEMU one (riscv32imac). A plain `cargo build -p bl808-*` from the workspace
+# root therefore "succeeds" with a wrong-architecture ELF (the C906 one even
+# lacks `_start`), so the aliases pin the target. They mirror the board-local
+# `.cargo/config.toml` (`-Zbuild-std=core`: needs rust-src and, on the first
+# build, network access for the sysroot dependencies).
+bl808-e902 = "build -Zbuild-std=core --package bl808-e902 --target riscv32emc-unknown-none-elf"
+bl808-e907 = "build -Zbuild-std=core --package bl808-e907 --target riscv32imafc-unknown-none-elf"
+bl808-c906 = "build -Zbuild-std=core --package bl808-c906 --target riscv64imac-unknown-none-elf"
 
 # Default build target (can be overridden per-package)
 [build]

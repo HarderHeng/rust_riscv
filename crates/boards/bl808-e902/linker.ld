@@ -26,6 +26,13 @@ SECTIONS {
         *(.srodata .srodata.*)
     } > XIP
 
+    /* CLIC vector table (`mtvt`, 64-byte aligned). Placed explicitly and before
+     * `_sidata`: as an orphan section it landed after `_sidata` was computed, so
+     * a non-trivial `.data` load image overlapped it and the link failed. */
+    .vector ALIGN(64) : {
+        KEEP(*(.vector))
+    } > XIP
+
     _sidata = ALIGN(., 4);
     .data ORIGIN(RAM) : AT(_sidata) {
         . = ALIGN(4);

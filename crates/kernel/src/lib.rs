@@ -14,6 +14,7 @@
 //!
 //! - **Shell**: Interactive command-line interface ([`shell`] module)
 //! - **Trap handling**: Interrupt and exception dispatcher ([`trap`] module)
+//! - **RX ring**: Lock-free byte ring for interrupt-fed console input ([`rx_ring`] module)
 //! - **Platform I/O**: Wrapper that adapts Platform to ShellIO ([`PlatformIO`])
 //!
 //! # Example Usage
@@ -34,6 +35,7 @@
 #![deny(missing_docs)]
 
 pub mod identity;
+pub mod rx_ring;
 pub mod shell;
 pub mod time;
 pub mod trap;

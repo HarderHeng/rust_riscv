@@ -11,6 +11,12 @@ use hal_impl::Bl808C906Platform;
 /// Global platform instance.
 static PLATFORM: Bl808C906Platform = Bl808C906Platform::new();
 
+/// Console RX interrupt: moves the UART FIFO into the software RX ring and
+/// acknowledges the source so the interrupt does not re-fire.
+fn console_irq_handler(_irq: u32) {
+    PLATFORM.console().drain_irq();
+}
+
 /// Kernel entry point called from riscv-common's `_start`.
 #[no_mangle]
 pub extern "C" fn kernel_main() -> ! {
@@ -30,6 +36,10 @@ pub extern "C" fn kernel_main() -> ! {
     kernel::trap::register_complete_handler(|irq| {
         PLATFORM.interrupt_controller().complete(irq);
     });
+
+    // Must be in place before any interrupt is enabled below.
+    kernel::trap::register_irq_handler(PLATFORM.console_irq(), console_irq_handler)
+        .expect("console IRQ registration failed");
 
     let controller = PLATFORM.interrupt_controller();
     controller.set_threshold(0);

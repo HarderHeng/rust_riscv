@@ -81,7 +81,7 @@ To complete this board support package, we need:
 | .cargo/config.toml | ✅ Done | Target: riscv32emc-unknown-none-elf |
 | linker.ld | ✅ Partial | SDK memory regions are ported; image header/XIP boot wrapper remains |
 | src/main.rs | ✅ Done | Entry point with todo!() placeholders |
-| src/hal_impl/uart_bl808.rs | ✅ Partial | SDK-derived FIFO, clock, GPIO and RX interrupt access |
+| src/hal_impl/uart_bl808.rs | ✅ Partial | SDK-derived FIFO, clock, GPIO and RX interrupt access; `drain_irq` moves the FIFO into a software RX ring (`kernel::rx_ring`), IRQ handler registered in `main.rs`; not validated on hardware |
 | src/hal_impl/interrupt.rs | ✅ Partial | SDK-derived CLIC register access |
 | src/hal_impl/platform.rs | ✅ Partial | SDK-derived UART0 base, IRQ and GPIO mapping |
 | openocd-runner.sh | ⚠️ Placeholder | Need OpenOCD config |

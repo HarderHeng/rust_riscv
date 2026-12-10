@@ -33,6 +33,10 @@ core::arch::global_asm!(
 core::arch::global_asm!(
     ".section .text.bl808_trap_entry, \"ax\"",
     ".global bl808_trap_entry",
+    // `mtvec` keeps MODE in bits [1:0], so BASE must be 4-byte aligned. A bare
+    // input section is only 2-byte aligned after RVC code, which would turn the
+    // `csrw mtvec` value into the reserved MODE 0b10.
+    ".balign 4",
     "bl808_trap_entry:",
     "   addi sp, sp, -256",
     "   sd   x1,   0(sp)",

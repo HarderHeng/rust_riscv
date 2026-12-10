@@ -266,6 +266,10 @@ core::arch::global_asm!(
 core::arch::global_asm!(
     ".section .text.bl808_default_trap, \"ax\"",
     ".global bl808_default_trap",
+    // `_start` writes `mtvec = bl808_default_trap | 3` (CLIC mode), where only
+    // `mtvec[31:6]` is the BASE. Without 64-byte alignment traps would jump to a
+    // truncated address inside `_start` instead of this `wfi` loop.
+    ".balign 64",
     "bl808_default_trap:",
     "   wfi",
     "   j bl808_default_trap",
