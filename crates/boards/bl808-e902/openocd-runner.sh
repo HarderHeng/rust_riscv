@@ -1,24 +1,14 @@
-#!/bin/bash
-# OpenOCD runner script for BL808 E902 board
+#!/usr/bin/env bash
+# Cargo runner for bl808-e902.
 #
-# TODO: This is a PLACEHOLDER script!
+# `cargo run -p bl808-e902` reaches this through the board's .cargo/config.toml.
+# The BL808 is flashed over UART by the boot ROM, so this runner starts a GDB
+# server for debugging instead of programming the image.
 #
-# Requirements:
-# 1. OpenOCD configuration file for BL808
-# 2. JTAG/SWD adapter configuration
-# 3. Flash programming commands
-# 4. GDB server setup
-#
-# Example OpenOCD command (needs to be customized):
-# openocd -f interface/ftdi/sipeed-rv-debugger.cfg \
-#         -f target/bl808-e902.cfg \
-#         -c "program $1 verify reset exit"
+# To flash: pack the image, then use scripts/bl808_flash.sh
+#   python3 scripts/bl808_pack_image.py <elf> image.bin --verify
+#   scripts/bl808_flash.sh bl808-e902 image.bin --port /dev/ttyUSB0
+set -euo pipefail
 
-echo "ERROR: OpenOCD runner not yet implemented for BL808 E902"
-echo "Need:"
-echo "  - OpenOCD configuration for BL808 E902 core"
-echo "  - JTAG adapter configuration"
-echo "  - Flash programming procedure"
-echo ""
-echo "Binary to flash: $1"
-exit 1
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+exec "$REPO_ROOT/scripts/bl808_gdb.sh" bl808-e902 "$@"

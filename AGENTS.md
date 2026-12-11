@@ -40,11 +40,16 @@ cargo run -p qemu-virt-rv32 -- gdb        # 启动 QEMU 挂起，等 GDB 端口 
 cargo bl808-c906 --release                # BL808 C906（riscv64imac）
 cargo bl808-e907 --release                # BL808 E907（riscv32imafc，-Zbuild-std，首次需联网）
 cargo bl808-e902 --release                # BL808 E902（riscv32emc，-Zbuild-std，首次需联网）
-python3 scripts/check_bl808_images.py     # 检查 BL808 产物：架构 / 陷阱入口对齐 / 向量表 / 串口中断处理函数（CI 会跑）
+python3 scripts/check_bl808_images.py     # 检查 BL808 产物：架构 / 陷阱入口对齐 / 向量表 / bootheader / 串口中断处理函数（CI 会跑）
+python3 scripts/bl808_pack_image.py <elf> <out.bin> --verify   # ELF → 可烧录镜像（补 CRC32 与镜像长度，--verify 自检）
+scripts/bl808_flash.sh <board> <image.bin> --port /dev/ttyUSB0  # 经 boot ROM 串口烧录（GPIO39 拉高后复位）
+scripts/bl808_gdb.sh <board>              # 启动 OpenOCD GDB server（:3333）
 cargo fmt --check                         # 格式检查（改动后必须通过）
 ```
 
-BL808 板仍是部分实现（缺镜像头 / boot 流程 / cache 等，见各板 README），可构建但不能直接上板运行。每块 BL808 板有自己的目标架构，必须用上面的 `cargo bl808-*` 别名，或进入 `crates/boards/bl808-*` 目录构建；在根目录直接 `cargo build -p bl808-*` 或 `cargo build` 会按默认 riscv32imac 编译，产出**无效 ELF**（C906 甚至没有 `_start`）。QEMU 板是最新可用实现。
+BL808 板仍是部分实现：镜像格式、烧录与调试链路已接通，但**尚未在真实硬件上验证**（写这套支持时没有接板子）。bootheader 布局、CRC32 覆盖范围与镜像长度编码均已对照 Bouffalo SDK 官方工具逐字节验证；实际启动、串口输出、中断投递仍待上板确认。详见各板 README 的「Verification status」。
+
+每块 BL808 板有自己的目标架构，必须用上面的 `cargo bl808-*` 别名，或进入 `crates/boards/bl808-*` 目录构建；在根目录直接 `cargo build -p bl808-*` 或 `cargo build` 会按默认 riscv32imac 编译，产出**无效 ELF**（C906 甚至没有 `_start`）。QEMU 板是最新可用实现。
 
 ## 文档索引（按阅读顺序）
 

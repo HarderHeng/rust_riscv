@@ -123,3 +123,24 @@ jobs:
 
       - name: Check BL808 images
         run: python3 scripts/check_bl808_images.py
+
+      # Packing proves the ELF contains everything the boot ROM needs and that
+      # the header CRCs and image length come out right, without any hardware.
+      - name: Pack and verify BL808 flash images
+        run: |
+          set -euo pipefail
+          for pair in \
+            "bl808-c906 riscv64imac-unknown-none-elf" \
+            "bl808-e907 riscv32imafc-unknown-none-elf" \
+            "bl808-e902 riscv32emc-unknown-none-elf"; do
+            set -- $pair
+            python3 scripts/bl808_pack_image.py \
+              "target/$2/release/$1" "$1.bin" --verify
+          done
+
+      - name: Upload BL808 flash images
+        uses: actions/upload-artifact@v4
+        with:
+          name: bl808-images
+          path: "bl808-*.bin"
+          if-no-files-found: error

@@ -18,6 +18,27 @@ core::arch::global_asm!(
     ".global _start",
     "_start:",
     "   csrci mstatus, 8",
+    // Enable the FPU before any Rust code runs.
+    //
+    // `mstatus.FS` is 0 (Off) out of reset, so the first floating-point
+    // instruction would raise an illegal-instruction exception. The E907
+    // target has the `f` feature, so the compiler is free to emit FP
+    // instructions for `f32` arithmetic, memcpy-like helpers and register
+    // spills; a kernel that never intends to use the FPU is still exposed to
+    // that. Enabling it here mirrors the SDK's `riscv_fpuconfig`
+    // (drivers/soc/bl808/std/startup/lp/riscv_fpu.S):
+    //
+    //     li   a0, FS_INITIAL   # 0x2000
+    //     csrs mstatus, a0
+    //     csrwi fcsr, 0
+    //
+    // `csrs` sets only the FS bits, leaving the rest of `mstatus` (including
+    // the MIE bit cleared above) untouched. `FS = Initial` is enough for the
+    // hardware to accept FP instructions; the trap entry saves and restores
+    // the FP registers regardless.
+    "   li   t0, 0x2000",
+    "   csrs mstatus, t0",
+    "   csrwi fcsr, 0",
     "   la   sp, _stack_top",
     "   la   t0, _sidata",
     "   la   t1, _sdata",

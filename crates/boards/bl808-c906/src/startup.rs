@@ -6,6 +6,16 @@ core::arch::global_asm!(
     ".global _start",
     "_start:",
     "   csrci mstatus, 8",
+    // Clear pending and enabled interrupts before anything else.
+    //
+    // The D0 core is started by the M0/LP image rather than by a power-on
+    // reset, so `mie`/`mip` can still hold state from a previous run. The SDK
+    // clears both at the top of its D0 startup
+    // (drivers/soc/bl808/std/startup/d0/start.S) for the same reason: an
+    // interrupt that arrives before `mtvec` is written would jump to whatever
+    // address `mtvec` happens to hold.
+    "   csrw mie, zero",
+    "   csrw mip, zero",
     "   la   sp, _stack_top",
     "   la   t0, _sidata",
     "   la   t1, _sdata",

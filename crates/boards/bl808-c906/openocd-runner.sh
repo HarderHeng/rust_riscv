@@ -1,28 +1,14 @@
-#!/bin/bash
-# OpenOCD runner script for BL808 C906 board
+#!/usr/bin/env bash
+# Cargo runner for bl808-c906.
 #
-# TODO: This is a PLACEHOLDER script!
+# `cargo run -p bl808-c906` reaches this through the board's .cargo/config.toml.
+# The BL808 is flashed over UART by the boot ROM, so this runner starts a GDB
+# server for debugging instead of programming the image.
 #
-# Requirements:
-# 1. OpenOCD configuration file for BL808 C906 core (T-Head C906)
-# 2. JTAG/SWD adapter configuration
-# 3. Flash programming commands
-# 4. GDB server setup with 64-bit support
-#
-# Note: C906 may require different OpenOCD configuration than E902/E907
-# due to being a T-Head design rather than standard RISC-V core.
-#
-# Example OpenOCD command (needs to be customized):
-# openocd -f interface/ftdi/sipeed-rv-debugger.cfg \
-#         -f target/bl808-c906.cfg \
-#         -c "program $1 verify reset exit"
+# To flash: pack the image, then use scripts/bl808_flash.sh
+#   python3 scripts/bl808_pack_image.py <elf> image.bin --verify
+#   scripts/bl808_flash.sh bl808-c906 image.bin --port /dev/ttyUSB0
+set -euo pipefail
 
-echo "ERROR: OpenOCD runner not yet implemented for BL808 C906"
-echo "Need:"
-echo "  - OpenOCD configuration for BL808 C906 core (T-Head)"
-echo "  - JTAG adapter configuration"
-echo "  - Flash programming procedure"
-echo "  - 64-bit GDB support"
-echo ""
-echo "Binary to flash: $1"
-exit 1
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+exec "$REPO_ROOT/scripts/bl808_gdb.sh" bl808-c906 "$@"

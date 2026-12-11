@@ -6,27 +6,31 @@ version = 4
 name = "bl808-c906"
 version = "0.1.0"
 dependencies = [
+ "bl808-common",
  "hal",
  "kernel",
- "riscv-common",
 ]
+
+[[package]]
+name = "bl808-common"
+version = "0.1.0"
 
 [[package]]
 name = "bl808-e902"
 version = "0.1.0"
 dependencies = [
+ "bl808-common",
  "hal",
  "kernel",
- "riscv-common",
 ]
 
 [[package]]
 name = "bl808-e907"
 version = "0.1.0"
 dependencies = [
+ "bl808-common",
  "hal",
  "kernel",
- "riscv-common",
 ]
 
 [[package]]

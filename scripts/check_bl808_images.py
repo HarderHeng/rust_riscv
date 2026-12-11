@@ -18,6 +18,8 @@ cannot run:
   aligned base, CLIC mode keeps only ``mtvec[31:6]`` so it needs 64 bytes;
 * the CLIC vector table not 64-byte aligned, or overlapped by the ``.data``
   load image;
+* a missing or misplaced ``.fw_header`` boot header, which makes the boot ROM
+  refuse the image before any code runs;
 * the console RX interrupt handler missing from the image (nothing else
   acknowledges the UART interrupt, so it would re-fire forever).
 
@@ -29,11 +31,21 @@ import argparse
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+
+# Boot header layout (crates/boards/bl808-common/src/bootheader.rs).
+BOOTHEADER_SIZE = 352
+BOOTHEADER_MAGIC = 0x504E4642
+FLASH_CFG_MAGIC = 0x47464346
+CLK_CFG_MAGIC = 0x47464350
+FLAG_CRC_IGNORE = 1 << 16
+FLAG_HASH_IGNORE = 1 << 17
 
 BOARDS = [
     {
@@ -45,6 +57,9 @@ BOARDS = [
         # mtvec is written in direct mode: BASE must be 4-byte aligned.
         "aligned": {"bl808_trap_entry": 4},
         "vector_table": False,
+        # cpu_cfg[2] = D0; header sits in the 4 KiB below the XIP base.
+        "cpu_index": 2,
+        "header_vma": 0x57FFF000,
     },
     {
         "name": "bl808-e907",
@@ -55,6 +70,9 @@ BOARDS = [
         # CLIC mode: mtvec[31:6] is the BASE; mtvt table is 64-byte aligned.
         "aligned": {"bl808_default_trap": 64, "BL808_VECTORS": 64},
         "vector_table": True,
+        # cpu_cfg[1] = LP; LP images live at 0x58020000, so the header is below it.
+        "cpu_index": 1,
+        "header_vma": 0x5801F000,
     },
     {
         "name": "bl808-e902",
@@ -64,6 +82,9 @@ BOARDS = [
         "flags_forbidden": {"EF_RISCV_FLOAT_ABI_SINGLE", "EF_RISCV_FLOAT_ABI_DOUBLE"},
         "aligned": {"bl808_default_trap": 64, "BL808_VECTORS": 64},
         "vector_table": True,
+        # cpu_cfg[0] = M0.
+        "cpu_index": 0,
+        "header_vma": 0x57FFF000,
     },
 ]
 
@@ -96,6 +117,23 @@ def run(*cmd):
     return subprocess.check_output([str(c) for c in cmd], text=True)
 
 
+def read_section_bytes(objcopy, elf, name):
+    """Returns the raw bytes of an ELF section, or None when it is absent."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "section.bin"
+        try:
+            subprocess.check_call(
+                [str(objcopy), "-O", "binary", "--only-section", name, str(elf), str(out)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        if not out.is_file():
+            return None
+        return out.read_bytes()
+
+
 def read_header(readobj, elf):
     out = run(readobj, "-h", elf)
     return {
@@ -125,6 +163,57 @@ def read_section(objdump, elf, name):
         elif columns and len(parts) > columns["VMA"] and parts[1] == name:
             return int(parts[columns["VMA"]], 16), int(parts[columns["Size"]], 16)
     return None
+
+
+def check_boot_header(board, elf, tools):
+    """Checks the `.fw_header` section the boot ROM needs before loading.
+
+    A missing or misplaced header links fine but produces an image the boot ROM
+    silently refuses, so it is gated here.
+    """
+    results = []
+
+    def record(ok, description):
+        results.append((ok, description))
+
+    section = read_section(tools["objdump"], elf, ".fw_header")
+    if section is None:
+        record(False, ".fw_header section is present")
+        return results
+    vma, size = section
+    record(True, f".fw_header section is present (0x{size:x} bytes @ 0x{vma:x})")
+
+    record(size == BOOTHEADER_SIZE,
+           f".fw_header is {BOOTHEADER_SIZE} bytes (got 0x{size:x})")
+    record(vma == board["header_vma"],
+           f".fw_header is at 0x{board['header_vma']:x} (got 0x{vma:x})")
+
+    header = read_section_bytes(tools["objcopy"], elf, ".fw_header")
+    if header is None or len(header) < BOOTHEADER_SIZE:
+        record(False, ".fw_header contents are readable")
+        return results
+
+    magic, = struct.unpack_from("<I", header, 0)
+    record(magic == BOOTHEADER_MAGIC,
+           f"header magic is 0x{BOOTHEADER_MAGIC:08x} (got 0x{magic:08x})")
+
+    flash_magic, = struct.unpack_from("<I", header, 8)
+    record(flash_magic == FLASH_CFG_MAGIC,
+           f"flash cfg magic is 0x{FLASH_CFG_MAGIC:08x} (got 0x{flash_magic:08x})")
+
+    clk_magic, = struct.unpack_from("<I", header, 100)
+    record(clk_magic == CLK_CFG_MAGIC,
+           f"clock cfg magic is 0x{CLK_CFG_MAGIC:08x} (got 0x{clk_magic:08x})")
+
+    flags, = struct.unpack_from("<I", header, 128)
+    record(bool(flags & FLAG_CRC_IGNORE), "basic_cfg.crc_ignore is set")
+    record(bool(flags & FLAG_HASH_IGNORE), "basic_cfg.hash_ignore is set")
+
+    enabled = [index for index in range(3) if header[176 + index * 24] == 1]
+    record(enabled == [board["cpu_index"]],
+           f"exactly cpu_cfg[{board['cpu_index']}] is enabled (got {enabled})")
+
+    return results
 
 
 def check_board(board, target_dir, profile, tools):
@@ -178,6 +267,8 @@ def check_board(board, target_dir, profile, tools):
             record(sidata >= vma + size,
                    f".data load image (_sidata 0x{sidata:x}) starts after .vector end 0x{vma + size:x}")
 
+    results.extend(check_boot_header(board, elf, tools))
+
     record(any(CONSOLE_IRQ_HANDLER in name for name in symbols),
            f"console IRQ handler ({CONSOLE_IRQ_HANDLER}) is linked in")
     return results
@@ -197,6 +288,7 @@ def main():
     tools = {
         "nm": llvm_tool("llvm-nm"),
         "objdump": llvm_tool("llvm-objdump"),
+        "objcopy": llvm_tool("llvm-objcopy"),
         "readobj": llvm_tool("llvm-readobj"),
     }
 

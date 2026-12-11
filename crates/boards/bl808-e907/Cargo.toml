@@ -6,8 +6,8 @@ authors = ["RISC-V Kernel Team"]
 description = "BL808 E907 (riscv32imafc) board support - M4F application core with FPU"
 
 [dependencies]
+bl808-common = { path = "../bl808-common" }
 hal = { workspace = true }
-riscv-common = { workspace = true }
 kernel = { workspace = true }
 
 [[bin]]

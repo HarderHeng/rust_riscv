@@ -1,6 +1,7 @@
 #![no_std]
 #![no_main]
 
+mod fw_header;
 mod hal_impl;
 mod startup;
 
@@ -17,7 +18,7 @@ fn console_irq_handler(_irq: u32) {
     PLATFORM.console().drain_irq();
 }
 
-/// Kernel entry point called from riscv-common's `_start`.
+/// Kernel entry point called from this board's own `_start` in `startup.rs`.
 #[no_mangle]
 pub extern "C" fn kernel_main() -> ! {
     PLATFORM.console().init();

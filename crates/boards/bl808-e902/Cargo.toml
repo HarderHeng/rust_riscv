@@ -6,8 +6,8 @@ authors = ["RISC-V Kernel Team"]
 description = "BL808 E902 (riscv32emc) board support - M0 low-power core"
 
 [dependencies]
+bl808-common = { path = "../bl808-common" }
 hal = { workspace = true }
-riscv-common = { workspace = true }
 kernel = { workspace = true }
 
 [[bin]]

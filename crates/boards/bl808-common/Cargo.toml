@@ -1,0 +1,9 @@
+[package]
+name = "bl808-common"
+version = "0.1.0"
+edition = "2021"
+authors = ["RISC-V Kernel Team"]
+description = "Shared BL808 boot-ROM header definitions for the E902/E907/C906 board crates"
+license = "MIT OR Apache-2.0"
+
+[dependencies]

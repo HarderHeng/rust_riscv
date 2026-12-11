@@ -4,6 +4,7 @@ members = [
     "crates/hal",
     "crates/riscv-common",
     "crates/kernel",
+    "crates/boards/bl808-common",
     "crates/boards/qemu-virt-rv32",
     "crates/boards/bl808-e902",
     "crates/boards/bl808-e907",
