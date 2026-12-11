@@ -126,9 +126,27 @@ fn put_usize(n: usize) {
     }
 }
 
+/// Adapter that lets `core::fmt` write straight to the console.
+///
+/// The panic handler must not allocate, and `write!` into a `fmt::Write`
+/// adapter needs no allocation: each piece is forwarded to `puts` as it is
+/// produced.
+struct ConsoleWriter;
+
+impl core::fmt::Write for ConsoleWriter {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        use hal::{Platform, SerialPort};
+
+        PLATFORM.console().puts(s);
+        Ok(())
+    }
+}
+
 /// Panic handler that prints panic information to the console.
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
+    use core::fmt::Write as _;
+
     use hal::{Platform, SerialPort};
 
     PLATFORM.console().puts("\r\n\r\n");
@@ -139,12 +157,19 @@ fn panic(info: &PanicInfo) -> ! {
         PLATFORM.console().puts(location.file());
         PLATFORM.console().puts(":");
         put_usize(location.line() as usize);
+        PLATFORM.console().puts(":");
+        put_usize(location.column() as usize);
         PLATFORM.console().puts("\r\n");
     }
 
-    // In newer Rust versions, message() returns PanicMessage directly, not Option
-    let _msg = info.message();
-    PLATFORM.console().puts("Message: <panic occurred>\r\n");
+    // `message()` returns `PanicMessage` directly on this toolchain, so the
+    // real panic text is available and is printed here. Reporting it is what
+    // makes a crash diagnosable; the previous fixed placeholder hid it.
+    PLATFORM.console().puts("Message: ");
+    // A formatting failure cannot be reported from a panic handler; the
+    // location above still identifies the failure.
+    let _ = write!(ConsoleWriter, "{}", info.message());
+    PLATFORM.console().puts("\r\n");
 
     PLATFORM.console().puts("\r\nSystem halted.\r\n");
 

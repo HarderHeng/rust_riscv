@@ -7,7 +7,7 @@
 use crate::hal_impl::VirtioConsole;
 use crate::hal_impl::{Plic, Uart16550a};
 use hal::{MemoryLayout, Platform, SerialPort};
-use spin::Mutex;
+use kernel::rx_ring::RxRing;
 
 // ---------------------------------------------------------------------------
 // Hardware addresses
@@ -32,48 +32,20 @@ const VIRT_TEST: usize = 0x100000;
 // Console RX soft buffer (IRQ drain → shell poll)
 // ---------------------------------------------------------------------------
 
+/// Capacity of the software RX ring filled by the console IRQ handler.
+///
+/// Must be a power of two (`RxRing` asserts that at compile time).
 const RX_RING_CAP: usize = 128;
 
-struct RxRing {
-    data: [u8; RX_RING_CAP],
-    head: usize,
-    tail: usize,
-    len: usize,
-}
-
-impl RxRing {
-    const fn new() -> Self {
-        Self {
-            data: [0; RX_RING_CAP],
-            head: 0,
-            tail: 0,
-            len: 0,
-        }
-    }
-
-    fn push(&mut self, byte: u8) -> bool {
-        if self.len >= RX_RING_CAP {
-            return false;
-        }
-        self.data[self.tail] = byte;
-        self.tail = (self.tail + 1) % RX_RING_CAP;
-        self.len += 1;
-        true
-    }
-
-    fn pop(&mut self) -> Option<u8> {
-        if self.len == 0 {
-            return None;
-        }
-        let byte = self.data[self.head];
-        self.head = (self.head + 1) % RX_RING_CAP;
-        self.len -= 1;
-        Some(byte)
-    }
-}
-
 /// Bytes drained by the console IRQ handler; shell `try_getc` / poll reads here first.
-static RX_RING: Mutex<RxRing> = Mutex::new(RxRing::new());
+///
+/// This is deliberately **lock-free**. The producer (the console IRQ handler)
+/// and the consumer (the shell's polling loop) run on the same hart, so a
+/// spin lock here would deadlock: an interrupt arriving while the shell holds
+/// the lock makes the handler spin on a lock its owner cannot release until
+/// the handler returns. `kernel::rx_ring::RxRing` avoids that with plain
+/// atomic loads and stores, which also needs no `unsafe`.
+static RX_RING: RxRing<RX_RING_CAP> = RxRing::new();
 
 // ---------------------------------------------------------------------------
 // Linker symbols
@@ -135,9 +107,8 @@ impl QemuConsole {
     pub fn drain_irq(&self) {
         match self {
             Self::Uart(uart) => {
-                let mut ring = RX_RING.lock();
                 while let Some(byte) = uart.try_getc() {
-                    let _ = ring.push(byte);
+                    let _ = RX_RING.push(byte);
                 }
             }
             #[cfg(feature = "virtio-console")]
@@ -164,7 +135,9 @@ impl SerialPort for QemuConsole {
     }
 
     fn try_getc(&self) -> Option<u8> {
-        if let Some(byte) = RX_RING.lock().pop() {
+        // Bytes the IRQ already moved out of the FIFO come first (keeps order),
+        // then the FIFO itself for input that has not raised an interrupt yet.
+        if let Some(byte) = RX_RING.pop() {
             return Some(byte);
         }
         match self {
