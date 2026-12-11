@@ -21,6 +21,7 @@
       "max_tokens": 128000,
       "vision": true,
       "apiMode": "openai",
+      "reasoning_effort": "max",
       "temperature": 0
     }
   ]
