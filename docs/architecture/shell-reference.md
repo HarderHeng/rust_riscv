@@ -68,10 +68,10 @@ Features:
 ### Basic Usage
 
 ```rust
-use shell::{Shell, UartIO};
-use shell::commands::COMMANDS;
+use kernel::shell::{Shell, commands::COMMANDS};
+use kernel::PlatformIO;
 
-let io = UartIO::uart0();
+let io = PlatformIO::new(&PLATFORM);
 let mut shell = Shell::new(io, COMMANDS, "kernel> ");
 shell.run(); // Never returns
 ```
@@ -122,7 +122,8 @@ static MY_CMD: MyCommand = MyCommand;
 
 ### Step 2: Register in Command Table
 
-Add to the COMMANDS array in `/home/heng/test/rust_riscv/src/shell/commands.rs`:
+Add to the `COMMANDS` array in `crates/kernel/src/shell/commands.rs`
+(or the board's own registry, which extends the built-ins):
 
 ```rust
 pub static COMMANDS: &[Command] = &[
@@ -244,13 +245,15 @@ python3 scripts/qemu_smoke_test.py \
 ## File Organization
 
 ```
-src/shell/
+crates/kernel/src/shell/
 ├── mod.rs           - Module exports
 ├── shell.rs         - Core Shell implementation
 │                     (ShellIO trait, Shell struct, parser)
-├── uart_io.rs       - UART I/O adapter (UartIO)
 └── commands.rs      - Built-in commands
-                      (help, echo, clear, version, etc.)
+                      (clear, echo, help, panic, trap, uptime, version)
+
+crates/kernel/src/lib.rs
+└── PlatformIO       - Adapts a HAL `Platform` console to `ShellIO`
 ```
 
 ## Performance

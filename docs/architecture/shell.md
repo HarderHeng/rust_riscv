@@ -29,7 +29,7 @@ This document describes the architecture of a bare-metal Shell system for the RI
 │           │                              │               │
 │           ▼                              ▼               │
 │  ┌──────────────────┐         ┌──────────────────────┐ │
-│  │  UartIO (Polling)│         │ UartIO (Interrupt)*  │ │
+│  │ PlatformIO (HAL) │         │  MockIo (host tests) │ │
 │  └──────────────────┘         └──────────────────────┘ │
 └─────────────────────────────────────────────────────────┘
                             │
@@ -350,12 +350,12 @@ editing, Ctrl+C cancellation, and treating CRLF as one line terminator.
    - Shell struct
    - Parser
    - Main loop
-3. **UART Adapter** (uart_io.rs):
-   - UartIO implementation
+3. **Platform I/O adapter** (`PlatformIO` in `crates/kernel/src/lib.rs`):
+   - Adapts a HAL `Platform` console to `ShellIO`
    - Line editing
 4. **Built-in Commands**:
-   - help, echo, clear, version
-   - Additional utilities
+   - clear, echo, help, panic, trap, uptime, version
+   - Boards extend the registry with their own commands
 5. **Integration**:
    - mod.rs
    - main.rs integration
@@ -370,12 +370,7 @@ src/
 ├── shell/
 │   ├── mod.rs          (module exports)
 │   ├── shell.rs        (core Shell implementation)
-│   ├── uart_io.rs      (UartIO implementation)
-│   ├── commands/
-│   │   ├── mod.rs      (command registry)
-│   │   ├── help.rs     (help command)
-│   │   ├── echo.rs     (echo command)
-│   │   ├── clear.rs    (clear command)
+│   └── commands.rs     (built-in commands + registry)
 │   │   ├── version.rs  (version command)
 │   │   └── ...
 │   └── parser.rs       (optional: command parser)

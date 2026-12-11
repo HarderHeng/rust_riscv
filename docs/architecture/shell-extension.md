@@ -10,7 +10,7 @@ Let's create a command to control an imaginary LED (can be adapted for real hard
 
 ### Step 1: Create the Command Handler
 
-Open `/home/heng/test/rust_riscv/src/shell/commands.rs` and add:
+Open `crates/kernel/src/shell/commands.rs` and add:
 
 ```rust
 // ---------------------------------------------------------------------------
@@ -514,9 +514,9 @@ mycommand: My custom command description
 
 ## Need Help?
 
-- Review existing commands in `/home/heng/test/rust_riscv/src/shell/commands.rs`
-- Check the main documentation in `/home/heng/test/rust_riscv/SHELL_README.md`
-- Refer to the architecture design in `/home/heng/test/rust_riscv/shell_architecture.md`
+- Review existing commands in `crates/kernel/src/shell/commands.rs`
+- Check the usage reference in `docs/architecture/shell-reference.md`
+- Refer to the architecture design in `docs/architecture/shell.md`
 
 ---
 

@@ -73,9 +73,9 @@ QEMU 中按 `Ctrl-A` 然后 `X` 退出。
 |---|---|---|
 | [README.md](README.md) | 所有访客 | 这是啥、怎么跑（本文档） |
 | [AGENTS.md](AGENTS.md) | AI Agent + 开发者 | 行为约束、代码分层、常用命令、文档索引 |
-| [docs/spec/](docs/spec/) | 实现者 | 资源与接口规格：内存映射、Shell 命令与扩展指南 |
-| [docs/plan/](docs/plan/) | 维护者 | 计划与过程：评审报告、已修复问题、路线图 |
-| [docs/architecture/](docs/architecture/) | 架构师 / 深度参与者 | 设计原理与机制细节：HAL 分层、Shell 架构、中断模型 |
+| [docs/architecture/](docs/architecture/) | 架构师 / 深度参与者 | 设计原理与机制细节：HAL 分层、Shell 架构、中断模型、内存映射 |
+| [docs/spec/](docs/spec/) | 实现者 | 新功能规格提案（默认空，先于实现编写） |
+| [docs/plan/](docs/plan/) | 维护者 | 已通过 spec 的实现计划（默认空） |
 
 完整索引见 [docs/README.md](docs/README.md)。
 

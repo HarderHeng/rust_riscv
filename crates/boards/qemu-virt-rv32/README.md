@@ -80,9 +80,11 @@ riscv32-unknown-elf-gdb target/riscv32imac-unknown-none-elf/debug/qemu-virt-rv32
 │       └── mod.rs
 ├── linker.ld                # Linker script for memory layout
 ├── build.rs                 # Build script
-├── qemu-runner.sh           # QEMU runner script
 └── Cargo.toml               # Dependencies and build config
 ```
+
+The QEMU runner is the workspace-level `qemu-runner.sh`, which
+`.cargo/config.toml` points at (`runner = "../../qemu-runner.sh"`).
 
 ## Dependencies
 
