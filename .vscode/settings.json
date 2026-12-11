@@ -1,5 +1,27 @@
 {
   "rust-analyzer.cargo.target": "riscv32imac-unknown-none-elf",
   "rust-analyzer.check.allTargets": false,
-  "rust-analyzer.cargo.allFeatures": false
+  "rust-analyzer.cargo.allFeatures": false,
+
+  "oaicopilot.baseUrl": "https://api.minimaxi.com/v1",
+  "oaicopilot.delay": 0,
+  "oaicopilot.readFileLines": 0,
+  "oaicopilot.retry": {
+    "enabled": true,
+    "max_attempts": 3,
+    "interval_ms": 1000,
+    "status_codes": []
+  },
+  "oaicopilot.commitLanguage": "English",
+  "oaicopilot.models": [
+    {
+      "id": "MiniMax-M4",
+      "owned_by": "minimax",
+      "context_length": 1000000,
+      "max_tokens": 128000,
+      "vision": true,
+      "apiMode": "openai",
+      "temperature": 0
+    }
+  ]
 }
