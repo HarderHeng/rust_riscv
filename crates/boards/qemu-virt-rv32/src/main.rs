@@ -88,6 +88,10 @@ extern "C" fn kernel_main() -> ! {
     Clint::new().set_timeout(0, MTIME_HZ / TICK_HZ);
     kernel::trap::enable_timer_interrupt();
 
+    // Report exceptions and unhandled interrupts on the console instead of
+    // halting silently.
+    kernel::trap::register_fatal_handler(fatal_trap);
+
     // Register console IRQ drain (UART0=10 or virtio=1). Required so the
     // pending RX condition is cleared; without this, MEI re-fires forever.
     let console_irq = PLATFORM.console_irq();
@@ -123,6 +127,61 @@ fn put_usize(n: usize) {
     while len != 0 {
         len -= 1;
         PLATFORM.console().putc(digits[len]);
+    }
+}
+
+/// Print an unsigned value as `0x`-prefixed hex without allocation.
+fn put_hex(n: usize) {
+    use hal::{Platform, SerialPort};
+
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    PLATFORM.console().puts("0x");
+    if n == 0 {
+        PLATFORM.console().putc(b'0');
+        return;
+    }
+    let mut digits = [0u8; 16];
+    let mut len = 0;
+    let mut value = n;
+    while value != 0 {
+        digits[len] = HEX[value & 0xf];
+        value >>= 4;
+        len += 1;
+    }
+    while len != 0 {
+        len -= 1;
+        PLATFORM.console().putc(digits[len]);
+    }
+}
+
+/// Reports an unrecoverable trap (exception, or an unhandled interrupt).
+///
+/// The kernel cannot touch board MMIO, so it hands the trap context to this
+/// board-supplied handler. Before this existed an exception halted silently,
+/// which left a crash with no diagnostic on the console.
+fn fatal_trap(mcause: usize, mepc: usize, mtval: usize, reason: &str) -> ! {
+    use hal::{Platform, SerialPort};
+
+    PLATFORM.console().puts("\r\n\r\n");
+    PLATFORM.console().puts("!!! FATAL TRAP !!!\r\n");
+    PLATFORM.console().puts("Reason : ");
+    PLATFORM.console().puts(reason);
+    PLATFORM.console().puts("\r\n");
+    PLATFORM.console().puts("mcause : ");
+    put_hex(mcause);
+    PLATFORM.console().puts("\r\n");
+    PLATFORM.console().puts("mepc   : ");
+    put_hex(mepc);
+    PLATFORM.console().puts("\r\n");
+    PLATFORM.console().puts("mtval  : ");
+    put_hex(mtval);
+    PLATFORM.console().puts("\r\n");
+    PLATFORM.console().puts("\r\nSystem halted.\r\n");
+
+    loop {
+        unsafe {
+            core::arch::asm!("wfi");
+        }
     }
 }
 

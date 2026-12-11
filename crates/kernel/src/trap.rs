@@ -82,6 +82,17 @@ pub type ClaimHandler = fn() -> u32;
 /// interrupt controller reference.
 pub type CompleteHandler = fn(irq: u32);
 
+/// Handler function type for fatal trap diagnostics.
+///
+/// Called once, from the trap dispatcher, when the kernel meets a trap it
+/// cannot recover from (an exception, or an interrupt with no handler).
+/// The handler receives the raw `mcause`, `mepc` and `mtval` values plus the
+/// pre-rendered `&str` description, and is expected to print them.
+///
+/// Must not return. Board code implements this with its console, which keeps
+/// the kernel free of board-specific MMIO.
+pub type FatalHandler = fn(mcause: usize, mepc: usize, mtval: usize, reason: &str) -> !;
+
 /// Maximum number of registered external IRQ handlers.
 ///
 /// Sparse storage: boards typically register only a handful of IRQs
@@ -106,6 +117,9 @@ static CLAIM_HANDLER: Mutex<Option<ClaimHandler>> = Mutex::new(None);
 /// Storage for the interrupt complete handler.
 /// This must be set by the platform before enabling external interrupts.
 static COMPLETE_HANDLER: Mutex<Option<CompleteHandler>> = Mutex::new(None);
+
+/// Storage for the fatal trap handler used to report unrecoverable traps.
+static FATAL_HANDLER: Mutex<Option<FatalHandler>> = Mutex::new(None);
 
 // ---------------------------------------------------------------------------
 // Callback registration API
@@ -386,6 +400,89 @@ fn halt() -> ! {
     }
 }
 
+/// Registers the platform's fatal trap handler.
+///
+/// Once registered, an unrecoverable trap (an exception, or an interrupt with
+/// no registered handler) is reported through `handler` instead of silently
+/// halting. Without a handler the kernel still halts, so a board that does not
+/// register one keeps working exactly as before.
+///
+/// # Arguments
+/// * `handler` - Function that prints `mcause`/`mepc`/`mtval` and halts.
+pub fn register_fatal_handler(handler: FatalHandler) {
+    *FATAL_HANDLER.lock() = Some(handler);
+}
+
+/// Human-readable name for a machine-mode exception code.
+fn exception_name(code: usize) -> &'static str {
+    match code {
+        0 => "instruction address misaligned",
+        1 => "instruction access fault",
+        2 => "illegal instruction",
+        3 => "breakpoint",
+        4 => "load address misaligned",
+        5 => "load access fault",
+        6 => "store/AMO address misaligned",
+        7 => "store/AMO access fault",
+        8 => "environment call from U-mode",
+        9 => "environment call from S-mode",
+        11 => "environment call from M-mode",
+        12 => "instruction page fault",
+        13 => "load page fault",
+        15 => "store/AMO page fault",
+        _ => "unknown exception",
+    }
+}
+
+/// Reports an unrecoverable trap and halts.
+///
+/// Uses the registered [`FatalHandler`] when the board provided one; otherwise
+/// it falls back to halting silently, which is the previous behaviour.
+fn fatal(mcause: usize, reason: &str) -> ! {
+    let handler = *FATAL_HANDLER.lock();
+    if let Some(handler) = handler {
+        // `mtval` holds the faulting address or the offending instruction.
+        handler(mcause, read_mepc(), read_mtval(), reason);
+    }
+    halt()
+}
+
+/// Reads `mepc`, the program counter of the instruction that trapped.
+#[inline]
+fn read_mepc() -> usize {
+    #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
+    {
+        let value: usize;
+        unsafe {
+            core::arch::asm!("csrr {}, mepc", out(reg) value);
+        }
+        value
+    }
+
+    #[cfg(not(any(target_arch = "riscv32", target_arch = "riscv64")))]
+    {
+        0
+    }
+}
+
+/// Reads `mtval`, the faulting address or offending instruction value.
+#[inline]
+fn read_mtval() -> usize {
+    #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
+    {
+        let value: usize;
+        unsafe {
+            core::arch::asm!("csrr {}, mtval", out(reg) value);
+        }
+        value
+    }
+
+    #[cfg(not(any(target_arch = "riscv32", target_arch = "riscv64")))]
+    {
+        0
+    }
+}
+
 /// Dispatches a trap using the current `mcause` value.
 ///
 /// Board-specific trap entries use this when they provide their own register
@@ -393,16 +490,17 @@ fn halt() -> ! {
 #[no_mangle]
 pub extern "C" fn dispatch_current_trap() {
     let mcause = read_mcause();
+    let code = cause_code(mcause);
 
     if is_interrupt(mcause) {
-        match cause_code(mcause) {
+        match code {
             3 => handle_software_interrupt(),
             7 => handle_timer_interrupt(),
             11 => handle_external_interrupt(),
-            _ => halt(),
+            _ => fatal(mcause, "unhandled interrupt"),
         }
     } else {
-        halt();
+        fatal(mcause, exception_name(code));
     }
 }
 
@@ -543,7 +641,7 @@ pub fn enable_global_interrupts() {
 
 #[cfg(test)]
 mod tests {
-    use super::{cause_code, is_interrupt};
+    use super::{cause_code, exception_name, is_interrupt};
 
     #[test]
     fn decodes_the_architecture_width_interrupt_bit() {
@@ -554,5 +652,22 @@ mod tests {
         assert_eq!(cause_code(mcause), 11);
         assert!(!is_interrupt(2));
         assert_eq!(cause_code(2), 2);
+    }
+
+    #[test]
+    fn names_the_exceptions_a_bare_metal_kernel_actually_hits() {
+        assert_eq!(exception_name(2), "illegal instruction");
+        assert_eq!(exception_name(5), "load access fault");
+        assert_eq!(exception_name(7), "store/AMO access fault");
+        assert_eq!(exception_name(11), "environment call from M-mode");
+        assert_eq!(exception_name(12), "instruction page fault");
+        assert_eq!(exception_name(15), "store/AMO page fault");
+    }
+
+    #[test]
+    fn names_unknown_exception_codes_instead_of_panicking() {
+        // A trap must never panic while building its own report.
+        assert_eq!(exception_name(10), "unknown exception");
+        assert_eq!(exception_name(usize::MAX), "unknown exception");
     }
 }

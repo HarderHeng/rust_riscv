@@ -60,6 +60,7 @@ Features:
 | `uptime` | Show system uptime (placeholder) |
 | `reboot` | Reboot system via QEMU test device |
 | `panic` | Trigger kernel panic for testing |
+| `trap` | Trigger an illegal-instruction trap for testing |
 | `meminfo` | Display memory layout (BSS, heap) |
 
 ## Usage

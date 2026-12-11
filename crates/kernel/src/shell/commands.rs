@@ -216,6 +216,38 @@ impl CommandHandler for PanicCommand {
 pub static PANIC_CMD: PanicCommand = PanicCommand;
 
 // ---------------------------------------------------------------------------
+// trap - Trigger an illegal-instruction exception (for testing)
+// ---------------------------------------------------------------------------
+
+/// Built-in trap command implementation.
+///
+/// Executes a deliberately illegal instruction so the fatal trap path can be
+/// exercised without a debugger. This is how a board's `register_fatal_handler`
+/// output gets verified, both here and during bring-up on real hardware.
+pub struct TrapCommand;
+
+impl CommandHandler for TrapCommand {
+    fn execute(&self, _args: &[&str], _io: &mut dyn ShellIO) -> Result<(), &'static str> {
+        // The all-zero encoding is architecturally reserved as an illegal
+        // instruction on every RISC-V variant, so this traps on RV32/RV64 and
+        // RV32E alike.
+        #[cfg(any(target_arch = "riscv32", target_arch = "riscv64"))]
+        unsafe {
+            core::arch::asm!(".word 0x00000000");
+        }
+
+        Err("trap command requires a RISC-V target")
+    }
+
+    fn help(&self) -> &'static str {
+        "Trigger an illegal-instruction trap (for testing)"
+    }
+}
+
+/// Built-in `trap` command handler.
+pub static TRAP_CMD: TrapCommand = TrapCommand;
+
+// ---------------------------------------------------------------------------
 // Command Registry
 // ---------------------------------------------------------------------------
 
@@ -240,6 +272,10 @@ pub static COMMANDS: &[Command] = &[
     Command {
         name: "panic",
         handler: &PANIC_CMD,
+    },
+    Command {
+        name: "trap",
+        handler: &TRAP_CMD,
     },
     Command {
         name: "uptime",

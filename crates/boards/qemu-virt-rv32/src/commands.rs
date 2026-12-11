@@ -165,6 +165,10 @@ pub static COMMANDS: &[Command] = kernel::sorted_commands![
         handler: &REBOOT_CMD,
     },
     Command {
+        name: "trap",
+        handler: &kernel::shell::commands::TRAP_CMD,
+    },
+    Command {
         name: "uptime",
         handler: &kernel::shell::commands::UPTIME_CMD,
     },
